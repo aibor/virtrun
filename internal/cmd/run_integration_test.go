@@ -83,10 +83,10 @@ func TestIntegration(t *testing.T) {
 			assertStderr:     assertOutputContains(qemu.ErrGuestOom.Error()),
 		},
 		{
-			name:     "cputest",
-			bin:      "testdata/bin/cputest",
-			args:     []string{"-smp", "2"},
-			initArgs: []string{"2"},
+			name:             "cputest",
+			bin:              "testdata/bin/cputest",
+			args:             []string{"-smp", "2"},
+			expectedExitCode: 2,
 		},
 		{
 			name:             "linked",

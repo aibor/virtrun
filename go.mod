@@ -4,7 +4,7 @@
 
 module github.com/aibor/virtrun
 
-go 1.25.3
+go 1.26.0
 
 require (
 	github.com/aibor/cpio v0.1.0

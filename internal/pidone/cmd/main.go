@@ -66,12 +66,12 @@ func main() {
 
 		err := cmd.Run()
 		if err != nil {
-			var exitErr *exec.ExitError
 			// Only use exit code if the program actually exited itself. With
 			// this programs that are killed by be the kernel (e.g. the OOM
 			// killer) result in errors, as they should.
-			if errors.As(err, &exitErr) && exitErr.Exited() {
-				return exitErr.ExitCode(), nil
+			eerr, ok := errors.AsType[*exec.ExitError](err)
+			if ok && eerr.Exited() {
+				return eerr.ExitCode(), nil
 			}
 
 			return 0, fmt.Errorf("main program: %w", err)

@@ -15,6 +15,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 
 	"github.com/aibor/virtrun/internal/cmd"
@@ -141,6 +142,94 @@ func TestIntegration(t *testing.T) {
 	}
 }
 
+func TestIntegrationSocketStdout(t *testing.T) {
+	fds, err := syscall.Socketpair(
+		syscall.AF_UNIX, syscall.SOCK_STREAM, 0,
+	)
+	require.NoError(t, err)
+
+	stdoutFile := os.NewFile(uintptr(fds[0]), "stdout")
+	stdoutPeerFile := os.NewFile(uintptr(fds[1]), "stdout peer")
+
+	t.Cleanup(func() {
+		_ = stdoutFile.Close()
+		_ = stdoutPeerFile.Close()
+	})
+
+	stderrFile, err := os.CreateTemp(t.TempDir(), "stderr")
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = stderrFile.Close() })
+
+	self, err := os.Executable()
+	require.NoError(t, err)
+
+	args := []string{filepath.Base(self)}
+	args = append(args, flag.Args()...)
+	args = append(args, sys.MustAbsolutePath("testdata/bin/output"))
+	args = append(args, "65536", "500")
+
+	var stdout bytes.Buffer
+
+	copyDone := make(chan error, 1)
+
+	go func() {
+		_, err := io.Copy(&stdout, stdoutPeerFile)
+		copyDone <- err
+	}()
+
+	exitCode := cmd.Run(t.Context(), args, cmd.IO{
+		Stdout: stdoutFile,
+		Stderr: stderrFile,
+	})
+
+	assert.Equal(t, 0, exitCode, "exit code")
+
+	// Run has returned. The consumer reads continuously, so all output
+	// that virtrun received has been forwarded. Close our stdout end, so
+	// reading the peer end terminates with EOF.
+	require.NoError(t, stdoutFile.Close())
+	require.NoError(t, <-copyDone)
+
+	// The complete guest output is not guaranteed to arrive: QEMU drops
+	// output that it has not forwarded yet when the guest shuts it down.
+	actual := stdout.String()
+	expected := makeOutput(65536, 500)
+
+	assert.NotEmpty(t, actual, "output")
+	assert.True(t, strings.HasPrefix(expected, actual),
+		"output prefix: got %d of %d bytes", len(actual), len(expected))
+}
+
+func TestIntegrationStdoutConsumerGone(t *testing.T) {
+	readFile, writeFile, err := os.Pipe()
+	require.NoError(t, err)
+
+	// The consumer is gone before the guest can write anything.
+	require.NoError(t, readFile.Close())
+	t.Cleanup(func() { _ = writeFile.Close() })
+
+	stderrFile, err := os.CreateTemp(t.TempDir(), "stderr")
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = stderrFile.Close() })
+
+	self, err := os.Executable()
+	require.NoError(t, err)
+
+	args := []string{filepath.Base(self)}
+	args = append(args, flag.Args()...)
+	args = append(args, sys.MustAbsolutePath("testdata/bin/output"))
+	args = append(args, "65536", "500")
+
+	exitCode := cmd.Run(t.Context(), args, cmd.IO{
+		Stdout: writeFile,
+		Stderr: stderrFile,
+	})
+
+	assert.Equal(t, 0, exitCode, "exit code")
+
+	assertOutputContains("discarding remaining output")(t, stderrFile)
+}
+
 func assertOutputContains(expected string) outputAssertionFunc {
 	return func(t *testing.T, file *os.File, args ...any) {
 		t.Helper()
@@ -155,7 +244,9 @@ func assertOutputIs(expected string) outputAssertionFunc {
 		t.Helper()
 
 		actual := readOutputFile(t, file, args...)
-		if assert.Len(t, actual, len(expected), "length") {
+
+		actualLen, expectedLen := len(actual), len(expected)
+		if assert.Equal(t, expectedLen, actualLen, args...) {
 			assert.Equal(t, expected, actual, args...)
 		}
 	}

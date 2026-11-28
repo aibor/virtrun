@@ -25,6 +25,14 @@ func run() int {
 	)
 	defer cancel()
 
+	// Broken stdout or stderr must not terminate the process, e.g. when
+	// piping the output into 'head'. The qemu command handles a broken
+	// connection by discarding remaining output. Ignoring SIGPIPE makes
+	// the affected writes return an EPIPE error instead of raising the
+	// fatal signal. Note that ignored signals are inherited by child
+	// processes, so QEMU runs with SIGPIPE ignored, too.
+	signal.Ignore(syscall.SIGPIPE)
+
 	return cmd.Run(ctx, os.Args, cmd.IO{
 		Stdin:  os.Stdin,
 		Stdout: os.Stdout,

@@ -15,21 +15,21 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+const exitCodeFmt = "exit code: %d"
+
+func exitCode(e int) string {
+	return fmt.Sprintf(exitCodeFmt, e)
+}
+
+func exitCodeScanner(line []byte) (int, bool) {
+	var d int
+
+	_, err := fmt.Sscanf(string(line), exitCodeFmt, &d)
+
+	return d, err == nil
+}
+
 func TestStdoutParser(t *testing.T) {
-	exitCodeFmt := "exit code: %d"
-
-	exitCode := func(e int) string {
-		return fmt.Sprintf(exitCodeFmt, e)
-	}
-
-	exitCodeScanner := func(line []byte) (int, bool) {
-		var d int
-
-		_, err := fmt.Sscanf(string(line), exitCodeFmt, &d)
-
-		return d, err == nil
-	}
-
 	tests := []struct {
 		name            string
 		verbose         bool
@@ -168,4 +168,27 @@ func TestStdoutParser(t *testing.T) {
 			assert.Equal(t, tt.expectedCode, parser.exitCode, "exit code")
 		})
 	}
+}
+
+func TestStdoutParserConsumerGone(t *testing.T) {
+	input := strings.Join([]string{
+		"something out\n",
+		exitCode(0) + "\n",
+		"more after\n",
+	}, "")
+
+	parser := stdoutParser{
+		ExitCodeParser: exitCodeScanner,
+	}
+
+	// The consumer fails after the first write, but the guest's outcome
+	// must still be parsed from the remaining input.
+	dst := &discardWriter{dst: &failAfterWriter{}}
+
+	_, err := parser.Copy(dst, strings.NewReader(input))
+	require.NoError(t, err)
+
+	require.NoError(t, parser.err, "parser error")
+	assert.True(t, parser.exitCodeFound, "exit code found")
+	assert.Equal(t, 0, parser.exitCode, "exit code")
 }

@@ -39,7 +39,9 @@ type stdoutParser struct {
 }
 
 // Copy reads from the given reader which is expected to be output from a
-// guest's standard output.
+// guest's standard output, parses it, and passes it on to dst. A failing dst
+// aborts the copy. Callers that must tolerate consumers going away can wrap
+// dst in a [discardWriter].
 //
 // Once done [stdoutParser.Result] can be called to retrieve the result.
 func (p *stdoutParser) Copy(dst io.Writer, src io.Reader) (int64, error) {

@@ -5,6 +5,7 @@
 package qemu
 
 import (
+	"bytes"
 	"fmt"
 	"io"
 	"os"
@@ -119,18 +120,6 @@ func TestNewCommand(t *testing.T) {
 }
 
 func TestCommand_Run(t *testing.T) {
-	exitCodeFmt := "exit code: %d"
-	exitCode := func(e int) string {
-		return fmt.Sprintf(exitCodeFmt, e)
-	}
-	exitCodeScanner := func(line []byte) (int, bool) {
-		var d int
-
-		_, err := fmt.Sscanf(string(line), exitCodeFmt, &d)
-
-		return d, err == nil
-	}
-
 	tests := []struct {
 		name           string
 		cmd            Command
@@ -253,6 +242,22 @@ func TestCommand_Run(t *testing.T) {
 				require.Error(t, err, args...)
 			},
 		},
+		{
+			name: "cmd error",
+			cmd: Command{
+				name: "sh",
+				args: []string{"-c", "exit 3"},
+				stdoutParser: stdoutParser{
+					ExitCodeParser: exitCodeScanner,
+				},
+			},
+			assertErr: func(t require.TestingT, err error, args ...any) {
+				var cmdErr *CommandError
+				require.ErrorAs(t, err, &cmdErr, args...)
+				assert.Equal(t, 3, cmdErr.ExitCode, args...)
+				assert.Error(t, cmdErr.Err)
+			},
+		},
 	}
 
 	for _, tt := range tests {
@@ -274,6 +279,117 @@ func TestCommand_Run(t *testing.T) {
 			assertLines(t, stderrFile, tt.expectedStderr, "stderr")
 		})
 	}
+}
+
+func TestCommand_RunStdoutConsumerGone(t *testing.T) {
+	defer goleak.VerifyNone(t)
+
+	readFile, writeFile, err := os.Pipe()
+	require.NoError(t, err)
+
+	// The consumer is gone before the command even starts.
+	require.NoError(t, readFile.Close())
+	t.Cleanup(func() { _ = writeFile.Close() })
+
+	stderrFile, err := os.CreateTemp(t.TempDir(), "stderr")
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = stderrFile.Close() })
+
+	cmd := Command{
+		name: "sh",
+		args: []string{
+			"-c",
+			"echo foo >&3; sleep 1; echo " + exitCode(0),
+		},
+		stdoutParser: stdoutParser{
+			ExitCodeParser: exitCodeScanner,
+		},
+	}
+
+	err = cmd.Run(t.Context(), nil, writeFile, stderrFile)
+	require.NoError(t, err)
+}
+
+// TestCommand_RunStdoutBreakableSuccess verifies that a stdout connection
+// that does not break does not affect a successful command run.
+func TestCommand_RunStdoutBreakableSuccess(t *testing.T) {
+	defer goleak.VerifyNone(t)
+
+	readFile, writeFile, err := os.Pipe()
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		_ = readFile.Close()
+		_ = writeFile.Close()
+	})
+
+	stderrFile, err := os.CreateTemp(t.TempDir(), "stderr")
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = stderrFile.Close() })
+
+	cmd := Command{
+		name: "sh",
+		args: []string{
+			"-c",
+			"echo foo >&3; echo " + exitCode(0),
+		},
+		stdoutParser: stdoutParser{
+			ExitCodeParser: exitCodeScanner,
+		},
+	}
+
+	err = cmd.Run(t.Context(), nil, writeFile, stderrFile)
+	require.NoError(t, err)
+}
+
+func TestCommand_RunStdoutForwardComplete(t *testing.T) {
+	defer goleak.VerifyNone(t)
+
+	const size = 1 << 20
+
+	readFile, writeFile, err := os.Pipe()
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		_ = readFile.Close()
+		_ = writeFile.Close()
+	})
+
+	var buf bytes.Buffer
+
+	readDone := make(chan struct{})
+	go func() {
+		defer close(readDone)
+
+		_, _ = io.Copy(&buf, readFile)
+	}()
+
+	stderrFile, err := os.CreateTemp(t.TempDir(), "stderr")
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = stderrFile.Close() })
+
+	cmd := Command{
+		name: "sh",
+		args: []string{
+			"-c",
+			fmt.Sprintf("head -c %d /dev/zero >&3; echo %s", size, exitCode(0)),
+		},
+		stdoutParser: stdoutParser{
+			ExitCodeParser: exitCodeScanner,
+		},
+	}
+
+	err = cmd.Run(t.Context(), nil, writeFile, stderrFile)
+	require.NoError(t, err)
+
+	// Callers may close the consumer right after Run returned.
+	require.NoError(t, writeFile.Close())
+
+	<-readDone
+
+	// Compare lengths and content separately to keep failure messages
+	// renderable for large outputs.
+	assert.Equal(t, size, buf.Len(), "forwarded output size")
+	assert.True(t, bytes.Equal(buf.Bytes(), make([]byte, size)),
+		"forwarded output content")
 }
 
 func assertLines(t *testing.T, file *os.File, expected []string, args ...any) {

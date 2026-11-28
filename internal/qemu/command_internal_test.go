@@ -181,6 +181,31 @@ func TestCommand_Run(t *testing.T) {
 			assertErr:      require.NoError,
 		},
 		{
+			name: "large output",
+			cmd: Command{
+				name: "sh",
+				args: []string{
+					"-c",
+					fmt.Sprintf(
+						"seq 1 %d | awk '{print \"line \" $1}' >&3; echo %s",
+						100000, exitCode(0),
+					),
+				},
+				stdoutParser: stdoutParser{
+					ExitCodeParser: exitCodeScanner,
+				},
+			},
+			expectedStdout: func() []string {
+				expected := make([]string, 100000)
+				for idx := range expected {
+					expected[idx] = fmt.Sprintf("line %d\n", idx+1)
+				}
+
+				return expected
+			}(),
+			assertErr: require.NoError,
+		},
+		{
 			name: "missing exit code",
 			cmd: Command{
 				name: "sh",
@@ -236,9 +261,11 @@ func TestCommand_Run(t *testing.T) {
 
 			stdoutFile, err := os.CreateTemp(t.TempDir(), "stdout")
 			require.NoError(t, err)
+			t.Cleanup(func() { _ = stdoutFile.Close() })
 
 			stderrFile, err := os.CreateTemp(t.TempDir(), "stderr")
 			require.NoError(t, err)
+			t.Cleanup(func() { _ = stderrFile.Close() })
 
 			err = tt.cmd.Run(t.Context(), nil, stdoutFile, stderrFile)
 			tt.assertErr(t, err)
@@ -258,8 +285,8 @@ func assertLines(t *testing.T, file *os.File, expected []string, args ...any) {
 	output, err := io.ReadAll(file)
 	require.NoError(t, err, args...)
 
-	t.Logf("output: %q", string(output))
-
 	stdoutLines := slices.Collect(strings.Lines(string(output)))
-	assert.ElementsMatch(t, expected, stdoutLines, args...)
+	if assert.Len(t, stdoutLines, len(expected), args...) {
+		assert.ElementsMatch(t, expected, stdoutLines, args...)
+	}
 }

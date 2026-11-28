@@ -354,7 +354,7 @@ func appendQuoted(args []string, unquoted ...string) []string {
 }
 
 func fdPath(fd int) string {
-	return fmt.Sprintf("/dev/fd/%d", fd)
+	return fmt.Sprintf("/proc/self/fd/%d", fd)
 }
 
 func consoleDevicePrefix(machineType string) string {

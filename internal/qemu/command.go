@@ -112,8 +112,7 @@ func (c *Command) Run(
 
 	err = cmd.Wait()
 	if err != nil {
-		var exitErr *exec.ExitError
-		if errors.As(err, &exitErr) {
+		if exitErr, ok := errors.AsType[*exec.ExitError](err); ok {
 			return &CommandError{
 				Err:      err,
 				ExitCode: exitErr.ExitCode(),

@@ -196,8 +196,7 @@ func handleParseArgsError(err error) int {
 func handleRunError(err error) int {
 	exitCode := -1
 
-	var qemuErr *qemu.CommandError
-	if errors.As(err, &qemuErr) {
+	if qemuErr, ok := errors.AsType[*qemu.CommandError](err); ok {
 		if qemuErr.ExitCode != 0 {
 			exitCode = qemuErr.ExitCode
 		}

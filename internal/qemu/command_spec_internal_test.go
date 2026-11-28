@@ -87,7 +87,7 @@ func TestCommandSpec_Arguments(t *testing.T) {
 			expect: []Argument{
 				RepeatableArg("device", "virtio-serial-device,max_ports=4"),
 				RepeatableArg("serial", "stdio"),
-				RepeatableArg("chardev", "file,id=con0,path=/dev/fd/3"),
+				RepeatableArg("chardev", "file,id=con0,path=/proc/self/fd/3"),
 				RepeatableArg("device", "virtserialport,chardev=con0"),
 				RepeatableArg("chardev", "file,id=con1,path=/output/file1"),
 				RepeatableArg("device", "virtserialport,chardev=con1"),
@@ -108,7 +108,7 @@ func TestCommandSpec_Arguments(t *testing.T) {
 			expect: []Argument{
 				RepeatableArg("device", "virtio-serial-pci,max_ports=4"),
 				RepeatableArg("serial", "stdio"),
-				RepeatableArg("chardev", "file,id=con0,path=/dev/fd/3"),
+				RepeatableArg("chardev", "file,id=con0,path=/proc/self/fd/3"),
 				RepeatableArg("device", "virtserialport,chardev=con0"),
 				RepeatableArg("chardev", "file,id=con1,path=/output/file1"),
 				RepeatableArg("device", "virtserialport,chardev=con1"),
@@ -129,7 +129,7 @@ func TestCommandSpec_Arguments(t *testing.T) {
 			expect: []Argument{
 				RepeatableArg("device", "virtio-serial-pci,max_ports=4"),
 				RepeatableArg("serial", "stdio"),
-				RepeatableArg("chardev", "file,id=con0,path=/dev/fd/3"),
+				RepeatableArg("chardev", "file,id=con0,path=/proc/self/fd/3"),
 				RepeatableArg("serial", "chardev:con0"),
 				RepeatableArg("chardev", "file,id=con1,path=/output/file1"),
 				RepeatableArg("serial", "chardev:con1"),

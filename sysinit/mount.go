@@ -167,8 +167,7 @@ func WithMountPoints(mountPoints MountPoints) Func {
 	return func(_ *State) error {
 		err := MountAll(mountPoints)
 
-		var optionalErrs OptionalMountError
-		if errors.As(err, &optionalErrs) {
+		if optionalErrs, ok := errors.AsType[OptionalMountError](err); ok {
 			for _, err := range optionalErrs {
 				log.Println("INFO optional mount failed: ", err.Error())
 			}

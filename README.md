@@ -270,9 +270,10 @@ $ go test -exec "virtrun -verbose -debug" -v .
 
 ### Exit Code Communication
 
-Virtrun wraps QEMU and runs an init program that executes the binary and
-communicates its exit code via a defined formatted string on stdout. This string
-is parsed by virtrun. All other output on stdout is printed directly as-is.
+Virtrun wraps QEMU and runs an init program that executes the binary. The init
+communicates the binary's exit code via a `VIRTRUN_EXIT_CODE: N` line on the
+guest's console. Virtrun parses this line and filters it from the output, unless
+`-verbose` is given. The binary's stdout is passed through unchanged.
 
 ### File Output
 

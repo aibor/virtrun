@@ -8,8 +8,8 @@ import (
 	"fmt"
 )
 
-// Identifier is the identifier string for communicating an exit code via
-// stdout.
+// Identifier is the identifier string of the line used to communicate an
+// exit code to virtrun.
 const Identifier = "VIRTRUN_EXIT_CODE"
 
 const format = Identifier + ": %d"

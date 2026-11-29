@@ -41,6 +41,12 @@ All virtrun flags can also be provided via environment variable VIRTRUN_ARGS:
 
 All virtrun flags can also be provided via file ./virtrun-args, with one
 argument per line.
+
+Exit code and guest output:
+	virtrun exits with the exit code of the guest binary. The guest's stdout is
+	passed through unchanged. In standalone mode, the binary runs as init itself
+	and beside the usual init behavior must adhere to the convention of exit
+	code communication (see sub-package sysinit).
 `
 )
 

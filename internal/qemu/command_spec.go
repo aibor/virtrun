@@ -13,7 +13,7 @@ import (
 	"github.com/aibor/virtrun/internal/sys"
 )
 
-const dedicatedStdoutFileDescriptor = 3
+const stdoutConsoleFD = 3
 
 const (
 	machineTypeMicroVM = "microvm"
@@ -247,9 +247,9 @@ func (s *CommandSpec) arguments() []Argument {
 
 	// Add stdout console. This is provided by the [exec.Cmd.ExtraFiles].
 	args = s.appendConsoleArgs(args, consoleArg{
-		id:      fmt.Sprintf("con%d", 0),
+		id:      "stdout",
 		backend: "file",
-		opts:    []string{"path=" + fdPath(dedicatedStdoutFileDescriptor)},
+		opts:    []string{"path=" + fdPath(stdoutConsoleFD)},
 	})
 
 	// Write console output to file descriptors.

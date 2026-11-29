@@ -23,27 +23,31 @@ type Func func(*State) error
 // are mounted.
 //
 // The given [Func]s are run in the order given. They must not terminate the
-// program (e.g. by [os.Exit]). Panics are recovered from before the
-// [ExitHandler] runs.
+// program (e.g. by [os.Exit]). Panics are recovered from and reported as
+// errors. The first error stops all remaining functions, including the
+// automatic cleanup and the exit code communication.
 //
-// The given [ExitHandler] is run after the functions ran. It might be nil if
-// they succeeded. It can be used for any post processing, like printing the
-// exit code.
+// After all functions ran successfully, cleanup functions registered via
+// [State.Cleanup] run in reverse order. Finally, if an exit code was set via
+// [State.SetExitCode], it is communicated to virtrun via a
+// "VIRTRUN_EXIT_CODE: N" line written to stderr.
 //
-// A typical example that prints the exit code to stdout would be:
+// A typical example would be:
 //
 //	Run(
-//		ExitCodeID.PrintExitCode,
 //		[WithMountPoints]([SystemMountPoints]()),
 //		[WithSymlinks]([DevSymlinks]()),
 //		[WithInterfaceUp]("lo"),
 //		[WithModules]("/lib/modules/*"),
 //		[WithEnv]([EnvVars]{"PATH": "/data"}),
-//		func() error {
+//		func(state *State) error {
 //			// Optional additional custom setup functions.
+//			return nil
 //		},
-//		func() error {
-//			// Your actual main code.
+//		func(state *State) error {
+//			// Your actual main code. Communicate its exit code via
+//			// [State.SetExitCode].
+//			return nil
 //		},
 //	)
 //

@@ -34,16 +34,16 @@ func TestHandleParseArgsError(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			var stdErr bytes.Buffer
+			var output bytes.Buffer
 
-			log.SetOutput(&stdErr)
+			log.SetOutput(&output)
 			log.SetFlags(0)
 
 			actualExitCode := handleParseArgsError(tt.err)
 
 			assert.Equal(t, tt.expectedCode, actualExitCode,
 				"exit code should be as expected")
-			assert.Equal(t, tt.expectedOut, stdErr.String(),
+			assert.Equal(t, tt.expectedOut, output.String(),
 				"stderr output should be as expected")
 		})
 	}
@@ -112,16 +112,16 @@ func TestHandleRunError(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			var stdErr bytes.Buffer
+			var output bytes.Buffer
 
-			log.SetOutput(&stdErr)
+			log.SetOutput(&output)
 			log.SetFlags(0)
 
 			actualExitCode := handleRunError(tt.err)
 
 			assert.Equal(t, tt.expectedCode, actualExitCode,
 				"exit code should be as expected")
-			assert.Equal(t, tt.expectedOut, stdErr.String(),
+			assert.Equal(t, tt.expectedOut, output.String(),
 				"stderr output should be as expected")
 		})
 	}

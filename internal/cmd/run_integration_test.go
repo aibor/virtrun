@@ -100,9 +100,7 @@ func TestIntegration(t *testing.T) {
 			self, err := os.Executable()
 			require.NoError(t, err)
 
-			args := []string{
-				filepath.Base(self),
-			}
+			args := []string{filepath.Base(self)}
 
 			// Pass flags from the test invocation. Must start with "--" to
 			// terminate flag parsing of the test binary itself. At least the
@@ -117,25 +115,27 @@ func TestIntegration(t *testing.T) {
 
 			t.Logf("virtrun args: % s", args)
 
-			stdOutFile, err := os.CreateTemp(t.TempDir(), "stdout")
+			stdoutFile, err := os.CreateTemp(t.TempDir(), "stdout")
 			require.NoError(t, err)
+			t.Cleanup(func() { _ = stdoutFile.Close() })
 
-			stdErrFile, err := os.CreateTemp(t.TempDir(), "stderr")
+			stderrFile, err := os.CreateTemp(t.TempDir(), "stderr")
 			require.NoError(t, err)
+			t.Cleanup(func() { _ = stderrFile.Close() })
 
 			exitCode := cmd.Run(t.Context(), args, cmd.IO{
-				Stdout: stdOutFile,
-				Stderr: stdErrFile,
+				Stdout: stdoutFile,
+				Stderr: stderrFile,
 			})
 
 			assert.Equal(t, tt.expectedExitCode, exitCode, "exit code")
 
 			if tt.assertStdout != nil {
-				tt.assertStdout(t, stdOutFile, "stdout")
+				tt.assertStdout(t, stdoutFile, "stdout")
 			}
 
 			if tt.assertStderr != nil {
-				tt.assertStderr(t, stdErrFile, "stderr")
+				tt.assertStderr(t, stderrFile, "stderr")
 			}
 		})
 	}
@@ -167,10 +167,10 @@ func readOutputFile(t *testing.T, file *os.File, args ...any) string {
 	_, err := file.Seek(0, 0)
 	require.NoError(t, err, args...)
 
-	stdOut, err := io.ReadAll(file)
+	output, err := io.ReadAll(file)
 	require.NoError(t, err, args...)
 
-	return strings.TrimSpace(string(stdOut))
+	return strings.TrimSpace(string(output))
 }
 
 func makeOutput(length int, lines int) string {
